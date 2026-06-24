@@ -1,0 +1,31 @@
+app:
+  name: "api-gateway"
+
+http_server:
+  port: "8080"
+
+auth_service:
+  host: "localhost"
+  port: "8006"
+
+storage_service:
+  host: "localhost"
+  port: "8002"
+
+favorites_service:
+  host: "localhost"
+  port: "8007"
+
+actualization_service:
+  host: "localhost"
+  port: "8005"
+
+task_service:
+  host: "localhost"
+  port: "8004"
+
+logger:
+  level: "debug"
+  is_json: false
+  use_color: true
+  

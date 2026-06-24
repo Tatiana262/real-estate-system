@@ -1,0 +1,15 @@
+app:
+  name: "normalization-service"
+  # worker_type: "attributes_only"
+  worker_type: "recompute"
+
+rabbitmq:
+  dsn: "amqp://user:password@localhost:5672/"
+
+ml:
+  e5_model_path: "./e5"
+
+logger:
+  level: "DEBUG"
+  is_json: false
+  use_color: true

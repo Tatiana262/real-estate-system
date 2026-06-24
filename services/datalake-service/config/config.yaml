@@ -1,0 +1,22 @@
+app:
+  name: "datalake-service"
+
+database:
+  host: "localhost"
+  port: "27017"
+  user: "user"
+  password: "password"
+  name: "real-estate-objects"
+  collection_name: "re-datalake-collection"
+
+rabbitmq:
+  host: "localhost"
+  port: "5672"
+  user: "user"
+  password: "password"
+
+logger:
+  level: "debug"
+  is_json: false
+  use_color: true
+  

@@ -1,0 +1,27 @@
+app:
+  name: "fetcher-service"
+  shutdown_timeout: 15s
+
+grpc_server:
+  port: "8001"
+
+proxy_pool:
+  proxies:
+    - 147.45.86.253:8000:ESbGtv:PKMTHw
+    - 147.45.87.4:8000:USKzX9:dAvtrH
+    - 147.45.86.160:8000:zLGbTK:ndtUU8
+    - 147.45.87.144:8000:U5s1j4:ZxfAdp
+    - 147.45.87.7:8000:hNgdHP:YPgde1
+    - 147.45.86.199:8000:4mXbpP:AVN1e5
+    - 147.45.86.62:8000:A22kdd:JtFSv3
+    - 147.45.87.131:8000:Xzr1B8:pUmuhS
+    - 147.45.87.145:8000:x7MGNL:K11JPs
+    - 147.45.86.137:8000:NPhTy2:AD0kHN
+
+  timeout: 15m
+  delay: 1500ms
+
+logger:
+  level: "debug"
+  is_json: false
+  use_color: true

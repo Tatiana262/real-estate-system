@@ -1,0 +1,14 @@
+.dockerignore
+.gitignore
+Dockerfile
+pyproject.toml
+
+__pycache__/
+.mypy_cache/
+.ruff_cache/
+venv/
+
+.vscode/
+test_model_loading.py
+
+e5/

@@ -1,0 +1,18 @@
+[tool.ruff]
+# Аналог gofmt: длина строки (в Python стандарт 88 или 120)
+line-length = 120
+# Версия Python, под которую пишем
+target-version = "py312"
+
+[tool.ruff.lint]
+# E, W - ошибки и предупреждения стиля
+# F - логические ошибки (неиспользуемые переменные и тд)
+# I - сортировка импортов
+# B - поиск частых багов (bugbear)
+select = ["E", "W", "F", "I", "B"]
+
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+ignore_missing_imports = true # Полезно, если сторонние либы без типов

@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package storage;
+
+option go_package = "real-estate-system/pkg/storage_grpc;storage_grpc";
+
+service StorageService {
+  rpc GetOldestListings(GetListingsRequest) returns (ListingsResponse);
+  rpc GetClusterListings(ClusterRequest) returns (ListingsResponse);
+  rpc GetListingsByIDs(GetByIDsRequest) returns (SearchItemsResponse);
+}
+
+message GetByIDsRequest {
+  repeated string master_ids = 1; // Передаем UUID как строки
+}
+
+message SearchItem {
+  string master_id = 1;
+  int32 duplicates_count = 2;
+  double price_usd = 3;
+  double price_byn = 4;
+  string price_type = 5;
+  string address = 6;
+  string title = 7;
+  string parsed_at = 8;
+  string status = 9;
+  repeated string images = 10;
+}
+
+message SearchItemsResponse {
+  repeated SearchItem items = 1;
+}
+
+message GetListingsRequest {
+  int32 limit = 1;
+  string status = 2; // "active" или "archived"
+  string category = 3;
+  string location = 4;
+  string source = 5;
+}
+
+message ClusterRequest {
+  string master_id = 1;
+}
+
+message Listing {
+  string source_id = 1;
+  string source = 2;
+  string ad_link = 3;
+}
+
+message ListingsResponse {
+  repeated Listing items = 1;
+}

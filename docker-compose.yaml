@@ -1,0 +1,427 @@
+version: '3.8'
+
+x-logging: &default-logging
+  driver: fluentd
+  options:
+    fluentd-address: 127.0.0.1:24224
+    tag: "docker.{{.Name}}"
+
+services:
+
+  postgres:   
+    image: my-custom-postgres:latest
+    container_name: re_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5433:5432" 
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d re-storage-service"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: re_rabbitmq
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      - RABBITMQ_DEFAULT_USER=user
+      - RABBITMQ_DEFAULT_PASS=password
+      - RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS=-rabbit disk_free_limit 2147483648
+    volumes:
+      - rabbitmq_persistent_data:/var/lib/rabbitmq
+    ports:
+      - "15672:15672"
+      - "5672:5672"
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mongodb:
+    image: mongo:latest
+    container_name: mongodb
+    command: mongod --wiredTigerCacheSizeGB 1 
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: user
+      MONGO_INITDB_ROOT_PASSWORD: password
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    deploy:
+      resources:
+        limits:
+          memory: 2G 
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  fluent-bit:
+    image: fluent/fluent-bit:2.2 
+    container_name: fluent-bit
+    ports:
+      - "24224:24224"  
+      - "24224:24224/udp"
+    volumes:
+      - ./fluentbit/fluent-bit.conf:/fluent-bit/etc/fluent-bit.conf
+      - ./fluentbit/parsers.conf:/fluent-bit/etc/custom_parsers.conf
+    depends_on:
+      elasticsearch:
+        condition: service_started
+    deploy: 
+      resources:
+        limits:
+          memory: 256M
+
+  elasticsearch:
+    image: elasticsearch:8.10.4 
+    container_name: elasticsearch
+    environment:
+      - discovery.type=single-node  
+      - xpack.security.enabled=false  
+      - "ES_JAVA_OPTS=-Xms1g -Xmx1g" 
+    ports:  
+      - "9200:9200" 
+    volumes:
+      - elastic-data:/usr/share/elasticsearch/data 
+    deploy: 
+      resources:
+        limits:
+          memory: 2G 
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -vq 'red'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+
+  kibana:
+    image: kibana:8.10.4
+    container_name: kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200 
+    ports:
+      - "5601:5601" 
+    depends_on:
+      - elasticsearch  
+    deploy: 
+      resources:
+        limits:
+          memory: 2G 
+
+  redis:
+    image: redis:8-alpine
+    container_name: redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --requirepass "password"
+    ports:
+      - "6379:6379" 
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=password redis-cli ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redisinsight:
+    image: redis/redisinsight:latest
+    container_name: redisinsight
+    restart: unless-stopped
+    ports:
+      - "5540:5540"
+    volumes:
+      - redisinsight_data:/data 
+    depends_on:
+      redis:
+        condition: service_healthy
+
+
+  fetcher-service:
+    build: 
+      context: . 
+      dockerfile: services/fetcher-service-refactor/Dockerfile
+    container_name: re_fetcher_service
+    logging: *default-logging
+    restart: unless-stopped
+    depends_on:
+      fluent-bit:
+        condition: service_started
+    environment:
+      - LOGGER_IS_JSON=true
+
+  kufar-parser-service:
+    build: 
+      context: . 
+      dockerfile: services/kufar-parser-service-refactor/Dockerfile
+    container_name: re_kufar_parser
+    logging: *default-logging
+    restart: unless-stopped
+    depends_on:
+      fluent-bit:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      fetcher-service:
+        condition: service_started
+    environment:
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432 
+      - RABBITMQ_HOST=rabbitmq
+      - FETCHER_SERVICE_HOST=fetcher-service 
+      - LOGGER_IS_JSON=true
+
+  
+  realt-parser-service:
+    build: 
+      context: . 
+      dockerfile: services/realt-parser-service-refactor/Dockerfile
+    container_name: re_realt_parser
+    logging: *default-logging
+    restart: unless-stopped
+    depends_on:
+      fluent-bit:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      fetcher-service:
+        condition: service_started
+    environment:
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432 
+      - RABBITMQ_HOST=rabbitmq
+      - FETCHER_SERVICE_HOST=fetcher-service 
+      - LOGGER_IS_JSON=true
+
+  storage-service:
+    build: 
+      context: . 
+      dockerfile: services/storage-service-refactor/Dockerfile
+    container_name: re_storage_service
+    logging: *default-logging
+    restart: unless-stopped
+    depends_on:
+      fluent-bit:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432 
+      - RABBITMQ_HOST=rabbitmq
+      - LOGGER_IS_JSON=true
+      
+  datalake-service:
+    build: 
+      context: . 
+      dockerfile: services/datalake-service/Dockerfile
+    container_name: re_datalake_service
+    logging: *default-logging
+    restart: unless-stopped
+    depends_on:
+      fluent-bit:
+        condition: service_started
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - DATABASE_HOST=mongodb
+      - DATABASE_PORT=27017 
+      - RABBITMQ_HOST=rabbitmq
+      - LOGGER_IS_JSON=true
+
+
+  task-service:
+    build: 
+      context: . 
+      dockerfile: services/task-service-refactor/Dockerfile
+    container_name: re_task_service
+    logging: *default-logging
+    restart: unless-stopped
+    depends_on:
+      fluent-bit:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432 
+      - RABBITMQ_HOST=rabbitmq
+      - LOGGER_IS_JSON=true
+
+
+  actualization-service:
+    build: 
+      context: . 
+      dockerfile: services/actualization-service-refactor/Dockerfile
+    container_name: re_actualization_service
+    logging: *default-logging
+    restart: unless-stopped
+    depends_on:
+      fluent-bit:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      task-service:
+        condition: service_started
+      storage-service:
+        condition: service_started
+
+    environment:
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432 
+      - RABBITMQ_HOST=rabbitmq
+      - LOGGER_IS_JSON=true
+      - TASK_SERVICE_HOST=task-service
+      - STORAGE_SERVICE_HOST=storage-service
+
+  
+  favorites-service:
+    build: 
+      context: . 
+      dockerfile: services/favorites-service-refactor/Dockerfile
+    container_name: re_favorites_service
+    logging: *default-logging
+    restart: unless-stopped
+    depends_on:
+      fluent-bit:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      storage-service:
+        condition: service_started
+    environment:
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432 
+      - RABBITMQ_HOST=rabbitmq
+      - LOGGER_IS_JSON=true
+      - STORAGE_SERVICE_HOST=storage-service
+
+  authentication-service:
+    build: 
+      context: . 
+      dockerfile: services/authentication-service/Dockerfile
+    container_name: re_authentication_service
+    logging: *default-logging
+    restart: unless-stopped
+    depends_on:
+      fluent-bit:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      redis:                        
+        condition: service_healthy
+    environment:
+      - DATABASE_HOST=postgres
+      - DATABASE_PORT=5432 
+      - RABBITMQ_HOST=rabbitmq
+      - LOGGER_IS_JSON=true
+      - REDIS_HOST=redis 
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=password 
+
+  api-gateway:
+    build: 
+      context: . 
+      dockerfile: services/api-gateway/Dockerfile
+    container_name: api-gateway
+    ports:
+      - "8080:8080" 
+    logging: *default-logging
+    restart: unless-stopped
+    depends_on:
+      fluent-bit:
+        condition: service_started
+      task-service:
+        condition: service_started
+      storage-service:
+        condition: service_started
+      authentication-service:
+        condition: service_started
+      favorites-service:
+        condition: service_started
+      actualization-service:
+        condition: service_started
+      
+    environment:
+      - LOGGER_IS_JSON=true
+      - TASK_SERVICE_HOST=task-service
+      - STORAGE_SERVICE_HOST=storage-service
+      - AUTH_SERVICE_HOST=authentication-service
+      - FAVORITES_SERVICE_HOST=favorites-service
+      - ACTUALIZATION_SERVICE_HOST=actualization-service
+
+  normalization-recompute:
+    build: ./services/normalization-service
+    container_name: normalization-recompute
+    logging: *default-logging
+    restart: unless-stopped
+    environment:
+      - APP_WORKER_TYPE=recompute 
+      - RABBITMQ_DSN=amqp://user:password@rabbitmq:5672/
+      - LOGGER_IS_JSON=true
+    volumes:
+      - ./services/normalization-service/e5:/app/e5  
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+
+  normalization-attributes-only:
+    build: ./services/normalization-service
+    container_name: normalization-attributes-only
+    logging: *default-logging
+    restart: unless-stopped
+    environment:
+      - APP_WORKER_TYPE=attributes_only
+      - RABBITMQ_DSN=amqp://user:password@rabbitmq:5672/
+      - LOGGER_IS_JSON=true
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  frontend:
+    build: ./client-refactor/real-estate-system
+    container_name: re_frontend
+    ports:
+      - "5173:5173" 
+    restart: unless-stopped
+    depends_on:
+      - api-gateway 
+
+volumes:
+  elastic-data:
+  mongo-data:
+  pg_data:
+  rabbitmq_persistent_data:
+  redis_data:
+  redisinsight_data:

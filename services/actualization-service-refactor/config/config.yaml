@@ -1,0 +1,33 @@
+app:
+  name: "actualization-service"
+
+http_server:
+  port: "8005"
+
+database:
+  host: "localhost"
+  port: "5433"
+  user: "user"
+  password: "password"
+  name: "re-actualization-service"
+  sslmode: "disable"
+
+rabbitmq:
+  host: "localhost"
+  port: "5672"
+  user: "user"
+  password: "password"
+  
+storage_service:
+  host: "localhost"
+  port: "8003"
+
+task_service:
+  host: "localhost"
+  port: "8004"
+
+logger:
+  level: "debug"
+  is_json: false
+  use_color: true
+  

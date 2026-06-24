@@ -1,0 +1,26 @@
+app:
+  name: "task-service"
+
+http_server:
+  port: "8004"
+
+database:
+  host: "localhost"
+  port: "5433"
+  user: "user"
+  password: "password"
+  name: "re-task-service"
+  sslmode: "disable"
+  max_conns: 20
+
+rabbitmq:
+  host: "localhost"
+  port: "5672"
+  user: "user"
+  password: "password"
+
+logger:
+  level: "debug"
+  is_json: false
+  use_color: true
+  

@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+body {
+  background-color: #f9fafb;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}

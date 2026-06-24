@@ -1,0 +1,21 @@
+# Виртуальное окружение
+venv/
+env/
+e5/
+.env
+
+# Python кэш
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Кэш линтеров и типизаторов
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Временные файлы
+tmp/
+
+/test_model_loading.py

@@ -1,0 +1,29 @@
+app:
+  name: "storage-service"
+
+http_server:
+  port: "8002"
+
+grpc_server:
+  port: "8003"
+
+database:
+  host: "localhost"
+  port: "5433"
+  user: "user"
+  password: "password"
+  name: "re-storage-service"
+  sslmode: "disable"
+  max_conns: 20
+
+rabbitmq:
+  host: "localhost"
+  port: "5672"
+  user: "user"
+  password: "password"
+
+logger:
+  level: "debug"
+  is_json: false
+  use_color: true
+  

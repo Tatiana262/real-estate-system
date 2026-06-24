@@ -1,0 +1,23 @@
+app:
+  name: "favorites-service"
+
+http_server:
+  port: "8007"
+
+storage_service:
+  host: "localhost"
+  port: "8003"
+
+database:
+  host: "localhost"
+  port: "5433"
+  user: "user"
+  password: "password"
+  name: "re-favorites-service"
+  sslmode: "disable"
+
+logger:
+  level: "debug"
+  is_json: false
+  use_color: true
+  

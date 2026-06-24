@@ -1,0 +1,27 @@
+app:
+  name: "kufar-parser-service"
+
+database:
+  host: "localhost"
+  port: "5433"
+  user: "user"
+  password: "password"
+  name: "re-kufar-parser"
+  sslmode: "disable"
+  max_conns: 20
+
+rabbitmq:
+  host: "localhost"
+  port: "5672"
+  user: "user"
+  password: "password"
+  
+fetcher_service:
+  host: "localhost"
+  port: "8001"
+
+logger:
+  level: "debug"
+  is_json: false
+  use_color: true
+  
