@@ -1,6 +1,6 @@
 # Variables
 DB_DRIVER := postgres
-DB_STRING := "postgres://postgres:password@localhost:5432/re-realt-parser?sslmode=disable"
+DB_STRING := "postgres://user:password@localhost:5433/re-realt-parser?sslmode=disable" 
 DIR_MIGRATIONS := ./migrations
 
 # Targets

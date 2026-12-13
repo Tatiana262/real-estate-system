@@ -15,6 +15,7 @@ services:
     environment:
       POSTGRES_USER: user
       POSTGRES_PASSWORD: password
+      POSTGRES_DB: postgres
     ports:
       - "5433:5432" 
     volumes:
@@ -50,7 +51,7 @@ services:
       retries: 5
 
   mongodb:
-    image: mongo:latest
+    image: mongo:7.0
     container_name: mongodb
     command: mongod --wiredTigerCacheSizeGB 1 
     restart: unless-stopped
